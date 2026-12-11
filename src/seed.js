@@ -1,5 +1,10 @@
-// Starter verses for the community pool. Names only: images are added by contributors over time.
+// Starter verses for the community pool. Images are added by contributors over time. An entry is a name,
+// or [name, tier] where a tier is known.
+import { CHRISTENDOM, CHRISTENDOM_VILLAINS } from './seed-christendom.js';
+
 export const SEED_VERSES = {
+  Christendom: CHRISTENDOM,
+  'Christendom: Villains': CHRISTENDOM_VILLAINS,
   Naruto: [
     'Naruto Uzumaki', 'Sasuke Uchiha', 'Sakura Haruno', 'Kakashi Hatake', 'Itachi Uchiha', 'Madara Uchiha',
     'Obito Uchiha', 'Shisui Uchiha', 'Minato Namikaze', 'Jiraiya', 'Tsunade', 'Orochimaru', 'Gaara', 'Rock Lee',

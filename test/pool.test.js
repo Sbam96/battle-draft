@@ -34,6 +34,18 @@ test('P1 the five starter verses are there, names only', { skip }, async () => {
     assert.equal(v.withImages, 0);
   }
 });
+test('P1a Christendom starter verses come with their tiers (11 Dec 2026)', { skip }, async () => {
+  const good = await store.verseCharacters(await verseId('Christendom'));
+  const bad = await store.verseCharacters(await verseId('Christendom: Villains'));
+  assert.equal(good.length, 200);
+  assert.equal(bad.length, 68);
+  const tier = (list, n) => list.find((c) => c.name === n)?.tier;
+  assert.equal(tier(good, 'Moses'), 'Diamond');
+  assert.equal(tier(good, 'Deborah'), 'Gold');
+  assert.equal(tier(bad, 'Satan'), 'Diamond');
+  assert.equal(tier(bad, 'Judas Iscariot'), 'Bronze');
+  assert.ok(!good.some((c) => c.name === 'Satan'), 'no villains in the main pack');
+});
 test('P2 seeding again does not duplicate or restore deleted characters', { skip }, async () => {
   const id = await verseId('Bleach');
   const kon = (await store.verseCharacters(id)).find((c) => c.name === 'Kon');

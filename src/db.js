@@ -117,11 +117,12 @@ async function seed(db) {
     );
     if (!rows.length) continue; // already there
     const verseId = rows[0].id;
+    const list = names.map((e) => (Array.isArray(e) ? e : [e, null]));
     await db.query(
-      `INSERT INTO pool_characters (verse_id, name, name_key, added_by)
-       SELECT $1, n, lower(regexp_replace(btrim(n), '\\s+', ' ', 'g')), 'starter list' FROM unnest($2::text[]) AS n
+      `INSERT INTO pool_characters (verse_id, name, name_key, added_by, tier)
+       SELECT $1, n, lower(regexp_replace(btrim(n), '\\s+', ' ', 'g')), 'starter list', t FROM unnest($2::text[], $3::text[]) AS x(n, t)
        ON CONFLICT (verse_id, name_key) DO NOTHING`,
-      [verseId, names],
+      [verseId, list.map(([n]) => n), list.map(([, t]) => t)],
     );
   }
 }
