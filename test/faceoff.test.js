@@ -7,11 +7,11 @@ const T0 = 1_000_000;
 const code = (fn) => { try { fn(); } catch (e) { return e.code; } return null; };
 
 // players: ids; host: id; teams: optional overrides { A: ['x', null, ...] }
-function setup({ players = ['A', 'B', 'C'], host = players[0], roleCount = 5, teams = {}, random, offline = [], voteSeconds = 0, traitorRoles = [] } = {}) {
+function setup({ players = ['A', 'B', 'C'], host = players[0], roleCount = 5, teams = {}, random, offline = [], voteSeconds = 0, traitorRoles = [], alwaysLoses = [] } = {}) {
   const t = new Map(players.map((p) => [p, teams[p] ?? Array.from({ length: roleCount }, (_, i) => `${p}${i}`)]));
   const list = players.map((id) => ({ id, connected: !offline.includes(id) }));
   const ctx = { players: () => list, hostId: () => host };
-  const f = new Faceoff({ order: players, teams: t, roleCount, ctx, voteSeconds, traitorRoles, ...(random ? { random } : {}) });
+  const f = new Faceoff({ order: players, teams: t, roleCount, ctx, voteSeconds, traitorRoles, alwaysLoses, ...(random ? { random } : {}) });
   f.begin(T0);
   return { f, list };
 }
@@ -348,4 +348,43 @@ test('T9.32 Traitor role: a judge breaking a tie picks the stronger, who then lo
   f.judge(m.judge.id, { 0: 'a' }, T0);
   assert.equal(m.pairings[0].stronger, 'a');
   assert.equal(m.pairings[0].winner, 'b');
+});
+
+// ---------- R9.8 Satan always loses (11 Dec 2026) ----------
+function matchWith(id, opts) {
+  for (let i = 0; i < 60; i += 1) {
+    const { f } = setup(opts);
+    const m = f.match;
+    const side = m.a === id ? 'a' : m.b === id ? 'b' : null;
+    if (side) return { f, m, side, other: side === 'a' ? 'b' : 'a' };
+  }
+  throw new Error('player never drawn');
+}
+test('T9.33 Satan loses his row automatically, with no vote, even if he is stronger', () => {
+  const { m, side, other } = matchWith('A', { players: ['A', 'B', 'C'], alwaysLoses: ['A2'] });
+  const p = m.pairings[2];
+  assert.equal(p.auto, other);
+  assert.equal(p.winner, other);
+  assert.deepEqual(p.doomed, ['A2']);
+  assert.ok(m.pairings.filter((x, i) => i !== 2).every((x) => x.auto === null), 'other rows still voted');
+  assert.notEqual(side, other);
+});
+test('T9.34 Satan in the Traitor role still loses (no flip)', () => {
+  const { m, other } = matchWith('A', { players: ['A', 'B', 'C'], alwaysLoses: ['A4'], traitorRoles: [4] });
+  assert.equal(m.pairings[4].winner, other);
+});
+test('T9.35 Satan against an empty role: nobody scores', () => {
+  let found = null;
+  for (let i = 0; i < 60 && !found; i += 1) {
+    const { f } = setup({ players: ['A', 'B', 'C'], alwaysLoses: ['A0'], teams: { B: [null, 'B1', 'B2', 'B3', 'B4'], C: [null, 'C1', 'C2', 'C3', 'C4'] } });
+    if ([f.match.a, f.match.b].includes('A')) found = f.match.pairings[0];
+  }
+  assert.ok(found);
+  assert.equal(found.auto, 'none');
+  assert.equal(found.winner, null);
+});
+test('T9.36 names that count as always losing', async () => {
+  const { alwaysLoses } = await import('../src/aliases.js');
+  for (const n of ['Satan', 'satan', 'SATAN', 'Lucifer', 'The Devil', 'Satan (Lucifer)', 'Morningstar (Lucifer)']) assert.equal(alwaysLoses(n), true, n);
+  for (const n of ['Satan Jr', 'Michael the Archangel', 'Beelzebub', 'Judas Iscariot', 'Satanic Priest']) assert.equal(alwaysLoses(n), false, n);
 });

@@ -235,3 +235,12 @@ export function possibleDuplicates(items) {
   }
   return [...by.values()].filter((g) => g.length > 1);
 }
+
+// R9.8 (11 December 2026): characters who always lose their pairing in the face-off, with no vote.
+// Matched on the name (any case or punctuation) or a bracketed other name, e.g. "Satan (Lucifer)".
+// Add a name here to give another character the same rule.
+const ALWAYS_LOSES = new Set(['satan', 'lucifer', 'the devil']);
+export function alwaysLoses(name) {
+  const { main, extras } = split(name);
+  return [normalise(name), normalise(main), ...extras.map(normalise)].some((n) => ALWAYS_LOSES.has(n));
+}

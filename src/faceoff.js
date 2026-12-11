@@ -1,6 +1,7 @@
 // Face-off (R9, R10): a random knockout bracket. Matches are played one at a time, role vs role.
 // Neutral players vote on every pairing in one go; the two battlers sit out.
 //  - One side's role empty: the other side wins that pairing automatically. Both empty: nobody scores.
+//  - R9.8: a character who always loses (Satan) counts like an empty role in this: no vote; if both sides lose, nobody scores.
 //  - Voting timer is a host setting (23 Oct 2026). Off: voting closes when every neutral player has voted;
 //    if the only ones left are disconnected, it closes 30 s later. On: it also closes when the time runs
 //    out. Either way the host can close voting once at least one vote is in. Missing ballots are filled by the host's ballot (or another neutral's if the host is
@@ -18,11 +19,12 @@ export const ABSENT_VOTER_MS = 30_000; // how long voting waits for voters who a
 
 export class Faceoff {
   // ctx: { players: () => [{ id, connected }], hostId: () => id }
-  constructor({ order, teams, roleCount, ctx, voteSeconds = 0, traitorRoles = [], random = (n) => randomInt(n) }) {
+  constructor({ order, teams, roleCount, ctx, voteSeconds = 0, traitorRoles = [], alwaysLoses = [], random = (n) => randomInt(n) }) {
     this.roleCount = roleCount;
     // R9.7: in a Traitor role the stronger character loses. Voters and judges still pick the stronger one;
     // the result is flipped when scoring. An empty Traitor role still loses (a gap never scores).
     this.traitor = new Set(traitorRoles);
+    this.losers = new Set(alwaysLoses);
     this.voteLimitMs = voteSeconds > 0 ? voteSeconds * 1000 : 0; // 0 = no voting timer
     this.voteMs = this.voteLimitMs || ABSENT_VOTER_MS;
     this.ctx = ctx;
@@ -85,8 +87,11 @@ export class Faceoff {
     const ta = this.teams.get(a); const tb = this.teams.get(b);
     const pairings = Array.from({ length: this.roleCount }, (_, i) => {
       const ca = ta[i]; const cb = tb[i];
-      const auto = ca != null && cb != null ? null : ca != null ? 'a' : cb != null ? 'b' : 'none';
-      return { role: i, a: ca, b: cb, auto, winner: auto === 'none' ? null : auto, votes: null, traitor: this.traitor.has(i), stronger: null };
+      const aOut = ca == null || this.losers.has(ca);
+      const bOut = cb == null || this.losers.has(cb);
+      const auto = !aOut && !bOut ? null : aOut && bOut ? 'none' : aOut ? 'b' : 'a';
+      const doomed = [ca, cb].filter((c) => c != null && this.losers.has(c));
+      return { role: i, a: ca, b: cb, auto, winner: auto === 'none' ? null : auto, votes: null, traitor: this.traitor.has(i), stronger: null, doomed };
     });
     this.match = { id: meta.id, a, b, stage: 'voting', pairings, ballots: new Map(), deadline: null, voteEndsAt: this.voteLimitMs ? now + this.voteLimitMs : null, judge: null, startedAt: now, paused: null };
     if (!pairings.some((p) => p.auto === null)) this.#resolveVotes(now);
@@ -339,7 +344,7 @@ export class Faceoff {
         paused: Boolean(m.paused), waitingFor: m.paused ? this.#neutrals() : [],
         noJudge: Boolean(m.noJudge), coinToss: Boolean(m.coinToss),
         score: m.score ?? null, walkover: Boolean(m.walkover), judged: Boolean(m.judged),
-        pairings: m.pairings.map((p) => ({ role: p.role, a: p.a, b: p.b, auto: p.auto, traitor: Boolean(p.traitor), stronger: showVotes ? p.stronger ?? null : null, winner: showVotes ? p.winner : null, votes: showVotes ? p.votes : null, judged: Boolean(p.judged) })),
+        pairings: m.pairings.map((p) => ({ role: p.role, a: p.a, b: p.b, auto: p.auto, doomed: p.doomed || [], traitor: Boolean(p.traitor), stronger: showVotes ? p.stronger ?? null : null, winner: showVotes ? p.winner : null, votes: showVotes ? p.votes : null, judged: Boolean(p.judged) })),
         voted: [...(m.ballots?.keys() || [])].filter((id) => !m.ballots.get(id).standIn),
         voters: this.eligibleVoters(),
         myBallot: m.ballots?.get(forPlayer) && !m.ballots.get(forPlayer).standIn ? m.ballots.get(forPlayer) : null,

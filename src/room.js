@@ -2,6 +2,7 @@
 // The server calls these methods and schedules timers (grace periods) around them.
 
 import { isTraitorRole } from './config.js';
+import { alwaysLoses } from './aliases.js';
 import {
   ROLE_COUNTS, MIN_PLAYERS, NAME_MAX, ROLE_NAME_MAX, ROOM_NAME_MAX,
   PLACEMENT_TIMER_OPTIONS, VOTE_TIMER_OPTIONS, maxPlayersFor, minimumPool,
@@ -579,6 +580,7 @@ export class Room {
         roleCount: this.settings.roleCount,
         voteSeconds: this.settings.voteTimerEnabled ? this.settings.voteTimerSeconds : 0,
         traitorRoles: this.settings.roles.flatMap((name, i) => (isTraitorRole(name) ? [i] : [])),
+        alwaysLoses: this.characters.filter((c) => alwaysLoses(c.name)).map((c) => c.id),
         ctx: { players: () => this.players.map((p) => ({ id: p.id, connected: p.connected })), hostId: () => this.hostId },
         ...(this.random ? { random: this.random } : {}),
       });

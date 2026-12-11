@@ -2108,7 +2108,7 @@ function matchView(v) {
       <table class="pairings">
         <thead><tr><th scope="col">Role</th><th scope="col">${A}</th><th scope="col">${B}</th></tr></thead>
         <tbody>${m.pairings.map((p) => html`<tr>
-          <th scope="row">${roleName(p.role)}${p.traitor ? html`<small class="traitor-tag">Traitor: stronger loses</small>` : ''}${p.auto && p.auto !== 'none' ? html`<small>Automatic</small>` : p.auto === 'none' ? html`<small>No point</small>` : p.judged ? html`<small>Judge’s call</small>` : ''}</th>
+          <th scope="row">${roleName(p.role)}${p.traitor ? html`<small class="traitor-tag">Traitor: stronger loses</small>` : ''}${p.doomed?.length ? html`<small class="traitor-tag">${p.doomed.map(charName).join(' and ')} always lose${p.doomed.length > 1 ? '' : 's'}</small>` : ''}${p.auto && p.auto !== 'none' ? html`<small>Automatic</small>` : p.auto === 'none' ? html`<small>No point</small>` : p.judged ? html`<small>Judge’s call</small>` : ''}</th>
           <td>${cell(p, 'a')}</td><td>${cell(p, 'b')}</td></tr>`)}</tbody>
       </table>
       <div class="match-status">${status}</div>
