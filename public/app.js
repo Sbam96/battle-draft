@@ -1186,7 +1186,7 @@ function characterList(v) {
 }
 
 // Lobby: load whole verses from the community pool.
-const QUICK = ['Naruto', 'One Piece', 'Bleach', 'Dragon Ball', 'One Punch Man'];
+const QUICK = ['Naruto', 'One Piece', 'Bleach', 'Dragon Ball', 'One Punch Man', 'Christendom'];
 function lobbyPoolBody() {
   const lp = state.lobbyPool;
   if (lp.verses === null) {
@@ -1425,26 +1425,42 @@ const POSTER_RULE = `<span class="poster-rule" aria-hidden="true"><svg viewBox="
   <path d="M4 7C24 7 30 2 42 3.5C52 4.8 50 11 43.5 10C39 9.3 40.5 5 44 6"/><path d="M156 7C136 7 130 2 118 3.5C108 4.8 110 11 116.5 10C121 9.3 119.5 5 116 6"/>
   <path d="M56 7H70M90 7H104" stroke-width="0.9"/></g><path d="M80 1.5L85.5 7L80 12.5L74.5 7Z" fill="var(--t1, currentColor)" stroke="currentColor" stroke-width="1"/></svg></span>`;
 
+// Christendom cards (12 December 2026): an illuminated-manuscript look instead of a wanted poster.
+// Gold-leaf frame, a stained-glass arch around the picture, rays of light and a cross; no "Wanted" or
+// "Dead or Alive". The Villains pack gets a darker version headed "The Fallen". Chosen by the verse the
+// character was loaded from, so it applies to characters loaded from the community pool.
+function cardKind(c, name) {
+  const verse = String(c?.verse || '');
+  if (/^christendom/i.test(verse)) return /villain/i.test(verse) ? 'fallen' : 'holy';
+  return posterKind(name);
+}
+const HOLY_CROSS = `<span class="holy-cross" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false">
+  <g stroke="currentColor" stroke-linecap="round" stroke-width="1.2" opacity="0.55">${Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; const r1 = 15; const r2 = i % 2 ? 21 : 23; return `<line x1="${(24 + r1 * Math.cos(a)).toFixed(1)}" y1="${(24 + r1 * Math.sin(a)).toFixed(1)}" x2="${(24 + r2 * Math.cos(a)).toFixed(1)}" y2="${(24 + r2 * Math.sin(a)).toFixed(1)}"/>`; }).join('')}</g>
+  <path d="M21 7h6v11h11v6H27v17h-6V24H10v-6h11z" fill="var(--holy-gold, currentColor)" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>`;
+const HOLY_RULE = POSTER_RULE.replace(/<path d="M80 1\.5L85\.5 7L80 12\.5L74\.5 7Z"[^>]*\/>/, '<path d="M78.6 1h2.8v4.6H86v2.8h-4.6V13h-2.8V8.4H74V5.6h4.6z" fill="var(--holy-gold, currentColor)" stroke="currentColor" stroke-width="0.8"/>');
+
 function charCard(id, label, { selectable = false, choice = '', selected = false, bounty = null } = {}) {
   const c = charById().get(id);
   const showImg = c?.image && state.img.get(id) === 'ok';
   const name = charName(id);
   const tier = tierOf(id);
-  const kind = posterKind(name);
+  const kind = cardKind(c, name);
+  const holy = kind === 'holy' || kind === 'fallen';
   const initials = String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const stars = kind === 'marine' ? html`<span class="poster-stars" aria-label="${STARS[tier]} of 4 stars">${'★'.repeat(STARS[tier])}<span class="dim">${'★'.repeat(4 - STARS[tier])}</span></span>` : '';
   const inner = html`
     ${label ? html`<span class="card-label">${label}</span>` : ''}
     <span class="poster-sheet">
       ${raw(POSTER_CORNERS)}
-      <span class="poster-head">${kind === 'marine' ? 'Bounty' : 'Wanted'}</span>
-      ${raw(POSTER_RULE)}
+      ${holy ? raw(HOLY_CROSS) : ''}
+      <span class="poster-head">${kind === 'holy' ? 'Hall of Faith' : kind === 'fallen' ? 'The Fallen' : kind === 'marine' ? 'Bounty' : 'Wanted'}</span>
+      ${raw(holy ? HOLY_RULE : POSTER_RULE)}
       ${stars}
       <span class="poster-photo">${showImg ? html`<img src="${c.image}" alt="" referrerpolicy="no-referrer">` : html`<span class="poster-initials" aria-hidden="true">${initials}</span>`}</span>
-      <span class="poster-sub">${kind === 'marine' ? 'Capture on sight' : 'Dead or Alive'}</span>
+      ${holy ? '' : html`<span class="poster-sub">${kind === 'marine' ? 'Capture on sight' : 'Dead or Alive'}</span>`}
       <span class="card-name">${name}</span>
       ${bounty != null ? html`<span class="poster-bounty">${bounty}</span>` : ''}
-      ${raw(POSTER_RULE.replace('poster-rule', 'poster-rule foot'))}
+      ${raw((holy ? HOLY_RULE : POSTER_RULE).replace('poster-rule', 'poster-rule foot'))}
       ${tierBadge(tier)}
       ${c?.verse ? html`<span class="card-verse">${c.verse}</span>` : ''}
     </span>`;

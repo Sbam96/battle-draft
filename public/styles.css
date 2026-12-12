@@ -757,3 +757,68 @@ select:focus-visible { outline: 3px solid var(--pink); outline-offset: 1px; }
   #app.wide .draft-grid.auction-grid > .lot-col { grid-column: 1; grid-row: 2; }
   #app.wide .draft-grid.auction-grid > .team-col { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* ---------- Christendom cards (12 Dec 2026) ----------
+   Illuminated manuscript: warm vellum, gold-leaf frame, rays of light behind a stained-glass arch,
+   a cross at the top, Roman capitals. "The Fallen" (Villains pack) is the same page in shadow. */
+.poster-holy, .poster-fallen { --holy-gold: #d4a52a; }
+.poster-holy .poster-sheet {
+  color: #6b4a12;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 40%, rgba(255, 214, 120, 0.22) 0deg 6deg, transparent 6deg 15deg),
+    radial-gradient(70% 55% at 50% 40%, rgba(255, 236, 170, 0.95) 0%, rgba(255, 236, 170, 0) 70%),
+    linear-gradient(175deg, #fffaf0 0%, #f6ead0 60%, #e9d6a6 100%);
+  border: 3px solid #b8860b;
+  box-shadow: 6px 6px 0 #000, inset 0 0 0 4px var(--t1, transparent), inset 0 0 0 7px #fff6dc, inset 0 0 0 9px #c9a13b;
+}
+.poster-fallen .poster-sheet {
+  --holy-gold: #a8322d;
+  color: #d9cdb8;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 40%, rgba(168, 50, 45, 0.16) 0deg 6deg, transparent 6deg 15deg),
+    radial-gradient(70% 55% at 50% 40%, rgba(120, 30, 30, 0.6) 0%, rgba(120, 30, 30, 0) 70%),
+    linear-gradient(175deg, #3a3036 0%, #241d22 60%, #151114 100%);
+  border: 3px solid #5a4a3a;
+  box-shadow: 6px 6px 0 #000, inset 0 0 0 4px var(--t1, transparent), inset 0 0 0 7px #2a2226, inset 0 0 0 9px #6e5a44;
+}
+.holy-cross { display: block; width: 44px; height: 44px; margin: -6px auto -6px; }
+.holy-cross svg { display: block; width: 100%; height: 100%; }
+.poster-holy .poster-head, .poster-fallen .poster-head {
+  font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-weight: 700; font-size: 1.45rem; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.poster-holy .poster-head { background: linear-gradient(180deg, #e8c25a, #9c6f12); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.poster-holy .char-card .card-name, .char-card.poster-holy .card-name, .char-card.poster-fallen .card-name {
+  font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-weight: 700; font-size: 1.2rem; letter-spacing: 0.04em;
+}
+/* Stained-glass arch window around the picture */
+.poster-holy .poster-photo, .poster-fallen .poster-photo {
+  width: 82%; aspect-ratio: 4 / 4.6; border-radius: 999px 999px 6px 6px; border: 4px solid #b8860b;
+  box-shadow: 0 0 0 3px #fff6dc, 0 0 0 6px #6b4a12, 0 0 22px 6px rgba(255, 214, 120, 0.7);
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.35), transparent 60%),
+    conic-gradient(from 10deg at 50% 60%, #1e4fa3 0 45deg, #b3202a 45deg 90deg, #1f7a44 90deg 135deg, #c99a1c 135deg 180deg, #5b2a86 180deg 225deg, #1e4fa3 225deg 270deg, #b3202a 270deg 315deg, #1f7a44 315deg 360deg);
+}
+.poster-fallen .poster-photo {
+  border-color: #5a4a3a; box-shadow: 0 0 0 3px #2a2226, 0 0 0 6px #6e5a44, 0 0 22px 6px rgba(168, 50, 45, 0.45);
+  background:
+    radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45) 70%),
+    conic-gradient(from 10deg at 50% 60%, #4a1418 0 60deg, #2b2b3a 60deg 120deg, #5e1f1a 120deg 180deg, #1f2430 180deg 240deg, #4a1418 240deg 300deg, #2b2b3a 300deg 360deg);
+}
+.poster-holy .poster-initials, .poster-fallen .poster-initials {
+  font-family: 'Cinzel', Georgia, serif; font-weight: 700; color: #fffaf0; opacity: 0.95; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.poster-holy .poster-corner, .poster-holy .poster-side, .poster-holy .poster-rule { color: #9c6f12; }
+.poster-fallen .poster-corner, .poster-fallen .poster-side, .poster-fallen .poster-rule { color: #8a7458; }
+.poster-holy .poster-bounty { color: #6b4a12; }
+.compare .poster-holy .poster-head, .compare .poster-fallen .poster-head { font-size: 1.1rem; }
+.compare .holy-cross { width: 34px; height: 34px; }
+.poster-holy .poster-photo { background:
+    repeating-conic-gradient(from 10deg at 50% 60%, rgba(45, 28, 6, 0.9) 0deg 1.4deg, transparent 1.4deg 45deg),
+    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.35), transparent 60%),
+    conic-gradient(from 10deg at 50% 60%, #1e4fa3 0 45deg, #b3202a 45deg 90deg, #1f7a44 90deg 135deg, #c99a1c 135deg 180deg, #5b2a86 180deg 225deg, #1e4fa3 225deg 270deg, #b3202a 270deg 315deg, #1f7a44 315deg 360deg); }
+.poster-fallen .poster-photo { background:
+    repeating-conic-gradient(from 10deg at 50% 60%, rgba(0, 0, 0, 0.9) 0deg 1.4deg, transparent 1.4deg 60deg),
+    radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45) 70%),
+    conic-gradient(from 10deg at 50% 60%, #4a1418 0 60deg, #2b2b3a 60deg 120deg, #5e1f1a 120deg 180deg, #1f2430 180deg 240deg, #4a1418 240deg 300deg, #2b2b3a 300deg 360deg); }
+.char-card.poster-holy .card-verse, .char-card.poster-fallen .card-verse { font-family: 'Cinzel', Georgia, serif; font-weight: 600; letter-spacing: 0.06em; font-size: 0.8rem; }
+.poster-holy .poster-photo img, .poster-fallen .poster-photo img { position: relative; }
