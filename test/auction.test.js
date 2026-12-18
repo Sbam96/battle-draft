@@ -47,22 +47,22 @@ test('T14.05 funds outside 50–100 or not a step of 10, and unknown currencies,
   assert.equal(code(() => validateSettings(base({ currency: '₿' }))), 'CURRENCY');
   assert.equal(code(() => validateSettings(base({ gameType: 'poker' }))), 'GAME_TYPE');
 });
-test('T14.09 lot size: roles × players + 30%: 5 × 10 = 65; 4 × 5 = 26; 3 × 10 = 39', () => {
-  assert.equal(auctionLotSize(5, 10), 65);
-  assert.equal(auctionLotSize(4, 5), 26);
-  assert.equal(auctionLotSize(3, 10), 39);
-  assert.equal(auctionLotSize(3, 5), 20);
+test('T14.09 lot size: roles × players + 50%, rounded up: 5 × 10 = 75; 4 × 5 = 30; 3 × 10 = 45; 3 × 5 = 23', () => {
+  assert.equal(auctionLotSize(5, 10), 75);
+  assert.equal(auctionLotSize(4, 5), 30);
+  assert.equal(auctionLotSize(3, 10), 45);
+  assert.equal(auctionLotSize(3, 5), 23);
 });
 test('T14.09a the host can start an auction once the list holds a full lot', () => {
   const r = new Room({ id: 'r', hostName: 'Ste', hostToken: 'h', settings: base() });
   r.join('t2', 'Bee'); r.join('t3', 'Kuma');
-  r.addCharacters(r.hostId, { text: Array.from({ length: 19 }, (_, i) => `C${i}`).join('\n') });
-  assert.match(r.startBlockers()[0], /19 of 20/);
-  r.addCharacters(r.hostId, { text: 'C19' });
+  r.addCharacters(r.hostId, { text: Array.from({ length: 22 }, (_, i) => `C${i}`).join('\n') });
+  assert.match(r.startBlockers()[0], /22 of 23/);
+  r.addCharacters(r.hostId, { text: 'C22' });
   assert.deepEqual(r.startBlockers(), []);
   r.start(r.hostId, Math.random, T0);
   assert.equal(r.phase, 'auction');
-  assert.equal(r.auction.lotTotal, 20);
+  assert.equal(r.auction.lotTotal, 23);
 });
 
 // ---------- R16 auction ----------
@@ -419,7 +419,7 @@ test('T17.21 play again: a new lot is drawn and funds reset', () => {
   r.restart(r.hostId, Math.random, t + 1000);
   assert.equal(r.phase, 'auction');
   assert.ok([...r.auction.players.values()].every((p) => p.funds === 100));
-  assert.equal(r.auction.lotTotal, 20);
+  assert.equal(r.auction.lotTotal, 23);
 });
 test('R17.9 the host has no special trade powers beyond ending trading', () => {
   const r = auctionRoom();

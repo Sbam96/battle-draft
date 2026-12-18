@@ -18,9 +18,9 @@ export function minimumPool(players, roles) {
   return Math.ceil((players * (roles + 3) * 11) / 10);
 }
 
-// Auction (R14.7, changed 20 Nov 2026): the lot is roles x players + 30%, rounded up. Integer maths again.
+// Auction (R14.7, changed 18 Dec 2026): the lot is roles x players + 50%, rounded up. Integer maths again.
 export function auctionLotSize(players, roles) {
-  return Math.ceil((players * roles * 13) / 10);
+  return Math.ceil((players * roles * 15) / 10);
 }
 export const GAME_TYPES = ['wheel', 'auction'];
 // R9.7: a role whose name includes the word Traitor flips its pairing: the stronger character loses.

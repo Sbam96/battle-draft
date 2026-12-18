@@ -478,7 +478,7 @@ export class Room {
   }
 
   // ---------- the auction (iteration 2) ----------
-  // R14.7: a random lot of roles x players + 30% from the loaded list.
+  // R14.7: a random lot of roles x players + 50% from the loaded list.
   #startAuction(order, rng, now) {
     const pool = [...this.characters];
     for (let i = pool.length - 1; i > 0; i -= 1) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }

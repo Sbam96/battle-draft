@@ -1,5 +1,5 @@
 // Auction (iteration 2, sections 14 and 16). The server runs everything; screens only show it.
-//  - The lot is drawn by the room (roles x players + 30%). One character at a time is spun from what's left.
+//  - The lot is drawn by the room (roles x players + 50%). One character at a time is spun from what's left.
 //  - Once the wheel stops, anyone can bid. The first bid is the tier price; raises are +1 under 10 and +2
 //    from 10 (or any larger whole amount). The 10-second timer starts at the first bid and restarts on each bid.
 //    No bid within 10 seconds of landing: unsold, to the market.
