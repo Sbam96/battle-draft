@@ -1,11 +1,14 @@
 // Auction (iteration 2, sections 14 and 16). The server runs everything; screens only show it.
-//  - The lot is drawn by the room (roles x players + 50%). One character at a time is spun from what's left.
+//  - Changed 19 Dec 2026: the wheel shows every loaded character that hasn't been spun yet. The room decides
+//    the spins up front, in secret: roles x players + 50% of them, with at least one Diamond per player.
+//    Screens only ever learn a spin's result when it happens.
 //  - Once the wheel stops, anyone can bid. The first bid is the tier price; raises are +1 under 10 and +2
 //    from 10 (or any larger whole amount). The 10-second timer starts at the first bid and restarts on each bid.
 //    No bid within 10 seconds of landing: unsold, to the market.
-//  - The winner pays and places the character in an empty role or bench spot, or replaces someone, who goes
-//    to the market. Placement timer (if on) or a disconnected winner: first empty role, then bench; if all
-//    full, the new character goes to the market.
+//  - The winner pays and places the character in any role or bench spot. Whoever was there moves to a free
+//    spot (empty role first, then bench); only if the squad is full do they go to the market (19 Dec 2026).
+//    Placement timer (if on) or a disconnected winner: first empty role, then bench; if all full, the new
+//    character goes to the market.
 //  - Squads can be rearranged freely at any time.
 
 import { randomInt } from 'node:crypto';
@@ -18,10 +21,12 @@ export const raiseStep = (bid) => (bid < 10 ? 1 : 2);
 const AREAS = ['roles', 'bench'];
 
 export class Auction {
-  // characters: [{ id, tier }] for the lot; order: player ids; ctx: { connected: (pid) => bool }
-  constructor({ lot, tiers, order, roleCount, funds, placementMs = 0, ctx = { connected: () => true }, random = (n) => randomInt(n) }) {
+  // lot: the spins in order (secret); wheel: every loaded character id (shown on the wheel until spun);
+  // order: player ids; ctx: { connected: (pid) => bool }
+  constructor({ lot, wheel = lot, tiers, order, roleCount, funds, placementMs = 0, ctx = { connected: () => true }, random = (n) => randomInt(n) }) {
     this.tiers = new Map(Object.entries(tiers || {}));
-    this.remaining = [...lot];
+    this.sequence = [...lot];
+    this.unspun = [...new Set([...wheel, ...lot])];
     this.lotTotal = lot.length;
     this.roleCount = roleCount;
     this.startFunds = funds;
@@ -58,10 +63,10 @@ export class Auction {
 
   #spin(now) {
     this.pending = null;
-    if (!this.remaining.length) { this.#finish(now); return; }
-    const wheel = [...this.remaining];
-    const landed = wheel[this.random(wheel.length)];
-    this.remaining = this.remaining.filter((id) => id !== landed);
+    if (!this.sequence.length) { this.#finish(now); return; }
+    const wheel = [...this.unspun];
+    const landed = this.sequence.shift();
+    this.unspun = this.unspun.filter((id) => id !== landed);
     this.spinCount += 1;
     const opensAt = now + SPIN_MS;
     this.lot = { charId: landed, spin: { id: this.spinCount, wheel, landed, at: now }, bid: 0, leader: null, opensAt, deadline: opensAt + BID_MS };
@@ -121,15 +126,27 @@ export class Auction {
     return i;
   }
 
-  // The winner places their new character. Replacing someone sends them to the market.
+  // Put a character in a spot. Whoever was there moves to the first free spot (empty role, then bench);
+  // only if there is none do they go to the market. Used for auction wins and market buys.
+  putIn(pid, charId, area, index) {
+    const i = this.#slot(area, index);
+    const p = this.#player(pid);
+    const was = p[area][i];
+    p[area][i] = charId;
+    if (was == null) return { index: i, moved: null, toMarket: null };
+    for (const a of AREAS) {
+      const j = p[a].indexOf(null);
+      if (j !== -1) { p[a][j] = was; return { index: i, moved: { charId: was, area: a, index: j }, toMarket: null }; }
+    }
+    this.market.push(was);
+    return { index: i, moved: null, toMarket: was };
+  }
+
+  // The winner places their new character (anywhere; see putIn).
   place(pid, area, index, now) {
     if (this.stage !== 'placing' || this.pending?.playerId !== pid) throw new DraftError('NOT_PLACING', 'You have nothing to place.');
-    const i = this.#slot(area, index);
-    const p = this.players.get(pid);
-    const replaced = p[area][i];
-    if (replaced != null) this.market.push(replaced);
-    p[area][i] = this.pending.charId;
-    this.#note({ kind: 'placed', playerId: pid, charId: this.pending.charId, area, index: i, replaced }, now);
+    const r = this.putIn(pid, this.pending.charId, area, index);
+    this.#note({ kind: 'placed', playerId: pid, charId: this.pending.charId, area, index: r.index, replaced: r.toMarket, movedId: r.moved?.charId ?? null }, now);
     this.#toResult(now);
     this.pending = null;
   }
@@ -222,7 +239,7 @@ export class Auction {
     if (this.lot) add(this.lot.charId); // the wheel's other names come from the full list, like the draft
     for (const p of this.players.values()) { p.roles.forEach(add); p.bench.forEach(add); }
     this.market.forEach(add);
-    for (const e of this.log) { add(e.charId); add(e.replaced); (e.toA || []).forEach(add); (e.toB || []).forEach(add); }
+    for (const e of this.log) { add(e.charId); add(e.replaced); add(e.movedId); (e.toA || []).forEach(add); (e.toB || []).forEach(add); }
     return ids;
   }
 
@@ -235,9 +252,9 @@ export class Auction {
       deadline: this.deadline,
       players: Object.fromEntries([...this.players].map(([pid, p]) => [pid, { funds: p.funds, roles: [...p.roles], bench: [...p.bench] }])),
       market: [...this.market],
-      remaining: [...this.remaining],
+      remaining: [...this.unspun], // the wheel's names only; the order of spins is never sent
       lotTotal: this.lotTotal,
-      lotNumber: this.lotTotal - this.remaining.length,
+      lotNumber: this.spinCount,
       roleCount: this.roleCount,
       bench: BENCH_SPOTS,
       spinMs: SPIN_MS,

@@ -822,3 +822,4 @@ select:focus-visible { outline: 3px solid var(--pink); outline-offset: 1px; }
     conic-gradient(from 10deg at 50% 60%, #4a1418 0 60deg, #2b2b3a 60deg 120deg, #5e1f1a 120deg 180deg, #1f2430 180deg 240deg, #4a1418 240deg 300deg, #2b2b3a 300deg 360deg); }
 .char-card.poster-holy .card-verse, .char-card.poster-fallen .card-verse { font-family: 'Cinzel', Georgia, serif; font-weight: 600; letter-spacing: 0.06em; font-size: 0.8rem; }
 .poster-holy .poster-photo img, .poster-fallen .poster-photo img { position: relative; }
+.place-prompt small { display: block; font-weight: 500; font-size: 0.85rem; margin-top: 2px; }

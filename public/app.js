@@ -598,7 +598,17 @@ const actions = {
     const r = await emit('marketSell', { slot: { area: el.dataset.area, index: Number(el.dataset.i) } });
     if (!r.ok) toast(r.message);
   },
-  pickBuy(el) { state.buyPick = el.dataset.id; state.moveFrom = null; render(); },
+  pickBuy(el) {
+    const v = state.view; const id = el.dataset.id; const sq = squadOf(v, v.you);
+    const price = TIER_PRICE[tierOf(id)];
+    if (!sq) return;
+    if (!rolesFull(v, v.you)) { toast('Fill every role before buying from the market.'); return; }
+    if ((v.trade.buys[v.you] || 0) >= v.trade.buyLimit) { toast(`You’ve already bought ${v.trade.buyLimit} from the market.`); return; }
+    if (sq.funds < price) { toast(`You need ${money(v, price)} and have ${money(v, sq.funds)}.`); return; }
+    state.buyPick = id; state.moveFrom = null; render();
+    toast(`Now place ${charName(id)} in your squad.`, true);
+    document.getElementById('my-squad')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
   cancelBuy() { state.buyPick = null; render(); },
   async marketBuy(el) {
     const charId = state.buyPick;
@@ -1754,7 +1764,7 @@ function auctionLogLine(v, e) {
     case 'bid': return html`${p} bid ${money(v, e.amount)} on ${charName(e.charId)}.`;
     case 'won': return html`${p} won ${charName(e.charId)} for ${money(v, e.amount)}.`;
     case 'unsold': return html`Nobody bid on ${charName(e.charId)}. They go to the market.`;
-    case 'placed': return html`${p} placed ${charName(e.charId)} in ${slotLabel(v, e.area, e.index)}.${e.replaced ? html` ${charName(e.replaced)} went to the market.` : ''}`;
+    case 'placed': return html`${p} placed ${charName(e.charId)} in ${slotLabel(v, e.area, e.index)}.${e.movedId != null ? html` ${charName(e.movedId)} moved to a free spot.` : ''}${e.replaced ? html` ${charName(e.replaced)} went to the market.` : ''}`;
     case 'autoPlaced': return html`${charName(e.charId)} went in ${p}’s ${slotLabel(v, e.area, e.index)}${e.reason === 'away' ? ' while they were away' : ' when time ran out'}.`;
     case 'autoMarket': return html`${p}’s squad was full, so ${charName(e.charId)} went to the market.`;
     case 'auctionOver': return html`The auction is over. Trading is open.`;
@@ -1766,7 +1776,7 @@ function auctionLogLine(v, e) {
       if (e.fundsToA) parts.push(html`${pName(v, e.a)} gets ${money(v, e.fundsToA)}`);
       return html`<strong>${pName(v, e.a)}</strong> and <strong>${pName(v, e.b)}</strong> agreed a trade: ${parts.reduce((acc, x, i) => html`${acc}${i ? ', ' : ''}${x}`, '')}.`;
     }
-    case 'bought': return html`${p} bought ${charName(e.charId)} from the market for ${money(v, e.amount)}. ${charName(e.replaced)} went to the market.`;
+    case 'bought': return html`${p} bought ${charName(e.charId)} from the market for ${money(v, e.amount)}.${e.movedId != null ? html` ${charName(e.movedId)} moved to a free spot.` : ''}${e.replaced ? html` ${charName(e.replaced)} went to the market.` : ''}`;
     case 'sold': return html`${p} sold ${charName(e.charId)} to the market for ${money(v, e.amount)}.`;
     case 'tradingOver': return html`Trading is over. ${e.reason === 'host' ? 'The host ended it.' : 'Everyone is done.'}`;
     default: return '';
@@ -1779,6 +1789,12 @@ function auctionFeed(v) {
 }
 
 // mode: 'place' (put a won character in), 'trade' (sell / swap-for-market buttons), or plain (move only).
+// What happens to whoever is already in the spot you pick (19 Dec 2026).
+function placeNote(v) {
+  return squadFull(v, v.you)
+    ? 'Your squad is full: whoever is in the spot you pick goes to the market.'
+    : 'If the spot is taken, that character moves to a free spot.';
+}
 function squadPanel(v, { mode = '' } = {}) {
   const sq = squadOf(v, v.you);
   if (!sq) return html`<div class="panel"><h3>Your squad</h3><p class="hint">You’re watching this game.</p></div>`;
@@ -1790,8 +1806,8 @@ function squadPanel(v, { mode = '' } = {}) {
     const key = `${area}:${i}`;
     const moving = state.moveFrom === key;
     let btns = '';
-    if (placing) btns = html`<button class="btn btn-small btn-primary" data-action="auctionPlace" data-area="${area}" data-i="${i}">${id ? 'Replace' : 'Place here'}</button>`;
-    else if (buying) btns = id || area === 'bench' ? html`<button class="btn btn-small btn-primary" data-action="marketBuy" data-area="${area}" data-i="${i}">${id ? 'Swap out' : 'Put here'}</button>` : '';
+    if (placing) btns = html`<button class="btn btn-small btn-primary" data-action="auctionPlace" data-area="${area}" data-i="${i}">Place here</button>`;
+    else if (buying) btns = html`<button class="btn btn-small btn-primary" data-action="marketBuy" data-area="${area}" data-i="${i}">Place here</button>`;
     else {
       const move = state.moveFrom
         ? html`<button class="btn btn-small ${moving ? 'btn-primary' : ''}" data-action="squadMove" data-area="${area}" data-i="${i}">${moving ? 'Cancel' : 'Move here'}</button>`
@@ -1809,10 +1825,10 @@ function squadPanel(v, { mode = '' } = {}) {
       <span class="sq-btns">${btns}</span></li>`;
   };
   return html`<div class="panel"><h3>Your squad <small>${money(v, sq.funds)} left</small></h3>
-    ${placing ? html`<p class="place-prompt">You won ${charName(a.pending.charId)}. Tap where they go${squadFull(v, v.you) ? '. Your squad is full, so whoever you replace goes to the market' : ''}.</p>` : ''}
-    ${buying ? html`<p class="place-prompt">Buying ${charName(state.buyPick)} for ${money(v, TIER_PRICE[tierOf(state.buyPick)])}. ${squadFull(v, v.you) ? 'Tap who to swap out' : 'Tap an empty bench spot, or who to swap out'}. <button class="btn btn-small" data-action="cancelBuy">Cancel</button></p>` : ''}
+    ${placing ? html`<p class="place-prompt">You won ${charName(a.pending.charId)}. Place them in your squad.<small>${placeNote(v)}</small></p>` : ''}
+    ${buying ? html`<p class="place-prompt">Place ${charName(state.buyPick)} in your squad to buy them for ${money(v, TIER_PRICE[tierOf(state.buyPick)])}.<small>${placeNote(v)}</small> <button class="btn btn-small" data-action="cancelBuy">Cancel</button></p>` : ''}
     ${state.moveFrom ? html`<p class="hint">Now tap where they should go.</p>` : ''}
-    <ul class="squad">${SLOT_AREAS.map((area) => sq[area].map((_, i) => row(area, i)))}</ul></div>`;
+    <ul class="squad" id="my-squad">${SLOT_AREAS.map((area) => sq[area].map((_, i) => row(area, i)))}</ul></div>`;
 }
 const TIER_PRICE = { Diamond: 7, Gold: 5, Silver: 3, Bronze: 1 };
 const sellFor = (tier) => Math.round(TIER_PRICE[tier] / 2 + 1e-9);
@@ -1839,7 +1855,7 @@ function marketPanel(v, { trade = false } = {}) {
     ${m.length ? html`<ul class="market-list">${m.map((id) => {
       const price = TIER_PRICE[tierOf(id)];
       return html`<li>${chip(id)} <span class="hint">${money(v, price)}</span>
-        ${trade ? html`<button class="btn btn-small" data-action="pickBuy" data-id="${id}" ${raw(canBuy && sq && sq.funds >= price ? '' : 'disabled')}>Buy</button>` : ''}</li>`;
+        ${trade ? html`<button class="btn btn-small ${canBuy && sq && sq.funds >= price ? '' : 'btn-ghost'}" data-action="pickBuy" data-id="${id}">Buy</button>` : ''}</li>`;
     })}</ul>` : html`<p class="hint">Unsold and swapped-out characters land here.</p>`}
     ${trade ? html`<p class="hint">${rolesFull(v, v.you) ? `Bought ${v.trade.buys[v.you] || 0} of ${v.trade.buyLimit}.` : 'Fill every role to buy from the market.'} Anyone can sell to the market for half the tier price.</p>` : html`<p class="hint">You can sell from your squad for half the tier price at any time. Buying opens when the auction ends.</p>`}
   </div>`;
@@ -1932,8 +1948,7 @@ function auctionScreen(v) {
       ${me ? html`<p class="tokens"><span>Your funds ${money(v, me.funds)}</span></p>` : ''}
       ${a.stage === 'bidding' && revealed ? countdownFor(lot.deadline, a.bidMs) : a.stage === 'placing' && a.deadline ? countdownFor(a.deadline, a.placementMs) : ''}
     </header>
-    <div class="draft-grid auction-grid">
-      ${lotPanel(v, revealed)}
+    <div class="draft-grid">
       <section class="wheel-col ${(a.stage === 'bidding' && revealed) || a.stage === 'placing' || a.stage === 'result' ? 'wheel-done' : ''}">
         <div id="wheel-slot"></div>
         <div class="action-area">${action}</div>
@@ -1947,24 +1962,7 @@ function auctionScreen(v) {
     </div>`;
 }
 
-// The auction lot (20 Nov 2026): every character still to come, strongest tier first, so players can plan
-// their budget. Shown on the left on wide screens and below the bidding on phones. While the wheel is still
-// spinning, the character it will land on stays in the list unmarked, so the list never gives the result away.
-const TIER_RANK = { Diamond: 0, Gold: 1, Silver: 2, Bronze: 3 };
-function lotPanel(v, revealed) {
-  const a = v.auction;
-  const now = a.stage === 'bidding' && a.lot ? a.lot.charId : null;
-  const ids = [...a.remaining, ...(now != null && !revealed ? [now] : [])]
-    .sort((x, y) => TIER_RANK[tierOf(x)] - TIER_RANK[tierOf(y)] || String(charName(x)).localeCompare(String(charName(y))));
-  const counts = ids.reduce((m, id) => ({ ...m, [tierOf(id)]: (m[tierOf(id)] || 0) + 1 }), {});
-  const row = (id, extra = '') => html`<li class="lot-row tier-${tierOf(id)} ${extra}"><span class="lot-dot" aria-hidden="true"></span><span class="lot-name">${charName(id)}</span><span class="lot-price">${money(v, TIER_PRICE[tierOf(id)])}</span></li>`;
-  return html`<aside class="lot-col panel" aria-label="Auction lot">
-    <h3>The lot <small>${ids.length} to come</small></h3>
-    <p class="lot-tiers">${['Diamond', 'Gold', 'Silver', 'Bronze'].filter((t) => counts[t]).map((t) => html`<span class="tier-${t}"><span class="lot-dot"></span>${counts[t]}</span>`)}</p>
-    ${now != null && revealed ? html`<p class="lot-now-label">Up now</p><ul class="lot-list">${row(now, 'now')}</ul>` : ''}
-    ${ids.length ? html`<ul class="lot-list">${ids.map((id) => row(id))}</ul>` : html`<p class="hint">That’s the last one.</p>`}
-  </aside>`;
-}
+// The lot list beside the auction was removed on 19 Dec 2026: players were waiting for the Diamonds.
 
 // ---------- trade phase (iteration 2) ----------
 function offerSummary(v, t, forMe) {

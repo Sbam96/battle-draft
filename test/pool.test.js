@@ -46,6 +46,21 @@ test('P1a Christendom starter verses come with their tiers (11 Dec 2026)', { ski
   assert.equal(tier(bad, 'Judas Iscariot'), 'Bronze');
   assert.ok(!good.some((c) => c.name === 'Satan'), 'no villains in the main pack');
 });
+test('P1b data fix: Akainu becomes a Diamond once; a later admin change sticks after a restart (19 Dec 2026)', { skip }, async () => {
+  const { DATA_FIXES } = await import('../src/db.js');
+  const op = await verseId('One Piece');
+  await db.query(`INSERT INTO pool_characters (verse_id, name, name_key, added_by, tier) VALUES ($1, 'Akainu (Sakazuki)', 'akainu (sakazuki)', 'test', 'Gold') ON CONFLICT (verse_id, name_key) DO UPDATE SET tier = 'Gold'`, [op]);
+  await db.query('DELETE FROM data_fixes');
+  const fix = DATA_FIXES.find((f) => f.id.includes('akainu'));
+  const reopen = async () => { const d2 = await openDb(URL); await d2.close(); };
+  await reopen();
+  const tier = async () => (await db.query(`SELECT tier FROM pool_characters WHERE verse_id = $1 AND name_key = 'akainu (sakazuki)'`, [op])).rows[0].tier;
+  assert.equal(await tier(), 'Diamond');
+  await db.query(`UPDATE pool_characters SET tier = 'Gold' WHERE verse_id = $1 AND name_key = 'akainu (sakazuki)'`, [op]);
+  await reopen();
+  assert.equal(await tier(), 'Gold', 'not re-applied');
+  assert.ok(fix);
+});
 test('P2 seeding again does not duplicate or restore deleted characters', { skip }, async () => {
   const id = await verseId('Bleach');
   const kon = (await store.verseCharacters(id)).find((c) => c.name === 'Kon');

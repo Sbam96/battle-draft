@@ -4,8 +4,8 @@
 //    On Accept it happens at once, if it is still valid (nothing in it has changed hands, funds and squad
 //    space are there).
 //  - Market: unsold and swapped-out characters. Only a player whose roles are all filled can buy (changed
-//    20 Nov 2026; the bench may have gaps), at the tier price, into an empty bench spot or swapping one out
-//    (to the market); at most 2 buys each. Anyone can sell for half the
+//    20 Nov 2026; the bench may have gaps), at the tier price, placed in any spot (whoever was there moves
+//    to a free spot, or to the market if the squad is full; 19 Dec 2026); at most 2 buys each. Anyone can sell for half the
 //    tier price, rounded half up.
 //  - Players mark "done" (and can change their mind). When everyone is done the tournament starts. The host
 //    can end trading for everyone after 90 seconds. The host can't approve or block trades.
@@ -125,14 +125,12 @@ export class TradePhase {
     if (price > p.funds) throw new DraftError('NO_FUNDS', `You need ${price} and have ${p.funds}.`);
     const i = Number(swap?.index);
     const area = swap?.area;
-    if (!['roles', 'bench'].includes(area) || !Number.isInteger(i) || i < 0 || i >= p[area].length) throw new DraftError('BAD_SLOT', 'Pick an empty bench spot or who to swap out.');
-    const out = p[area][i];
+    if (!['roles', 'bench'].includes(area) || !Number.isInteger(i) || i < 0 || i >= p[area].length) throw new DraftError('BAD_SLOT', 'Pick where to place them.');
     this.a.market.splice(at, 1);
-    if (out != null) this.a.market.push(out);
-    p[area][i] = charId;
+    const r = this.a.putIn(pid, charId, area, i); // whoever was there moves to a free spot, or to the market if full
     p.funds -= price;
     this.buys.set(pid, (this.buys.get(pid) || 0) + 1);
-    this.#note({ kind: 'bought', playerId: pid, charId, amount: price, replaced: out }, now);
+    this.#note({ kind: 'bought', playerId: pid, charId, amount: price, replaced: r.toMarket, movedId: r.moved?.charId ?? null }, now);
     this.#dropStale();
   }
 

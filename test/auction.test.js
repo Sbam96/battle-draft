@@ -69,7 +69,7 @@ test('T14.09a the host can start an auction once the list holds a full lot', () 
 test('T16.01 each lot spins over what is left; no character comes up twice', () => {
   const a = auction({ lotSize: 6, pick: 0 });
   const seen = [];
-  while (!a.finished) { seen.push(a.lot.charId); assert.ok(!a.remaining.includes(a.lot.charId)); a.timeout(a.deadline); if (a.stage === 'result') a.timeout(a.deadline); }
+  while (!a.finished) { seen.push(a.lot.charId); assert.ok(!a.unspun.includes(a.lot.charId)); a.timeout(a.deadline); if (a.stage === 'result') a.timeout(a.deadline); }
   assert.equal(new Set(seen).size, 6);
 });
 test('T16.03 first bid is the tier price; 10 s timer starts then', () => {
@@ -357,9 +357,10 @@ test('T17.14a every role filled but bench gaps: can buy into an empty bench spot
   assert.deepEqual(a.players.get('B').bench, [null, 'm2', null]);
   assert.equal(a.players.get('B').funds, 49);
   assert.deepEqual(a.market, ['m1', 'm3']);
-  t.buy('B', 'm1', { area: 'roles', index: 0 }, T0); // or swap a role out
+  t.buy('B', 'm1', { area: 'roles', index: 0 }, T0); // into a filled role: b1 moves to a free bench spot
   assert.equal(a.players.get('B').roles[0], 'm1');
-  assert.ok(a.market.includes('b1'));
+  assert.deepEqual(a.players.get('B').bench, ['b1', 'm2', null]);
+  assert.ok(!a.market.includes('b1'), 'displaced character stays in the squad');
 });
 test('T17.16 everyone marks done: trading ends; someone can change their mind first', () => {
   const { t } = trading();
@@ -458,4 +459,54 @@ test('T14.04a 10 roles: funds 100–200 in steps of 20, default 200; 5-role amou
   assert.equal(validateSettings(base({ ...ten, funds: 140 })).funds, 140);
   for (const funds of [50, 90, 130, 220]) assert.equal(code(() => validateSettings(base({ ...ten, funds }))), 'FUNDS');
   assert.equal(code(() => validateSettings(base({ funds: 200 }))), 'FUNDS', '200 is not a 5-role amount');
+});
+
+// ---------- 19 Dec 2026: whole list on the wheel, secret spins, a Diamond per player, displaced characters move ----------
+function bigRoom(players, chars, extra = {}) {
+  const r = new Room({ id: 'r', hostName: 'Ste', hostToken: 'h', settings: base(extra) });
+  for (let i = 2; i <= players; i += 1) r.join(`t${i}`, `P${i}`);
+  r.addCharacters(r.hostId, { text: chars.join('\n') });
+  r.start(r.hostId, Math.random, T0);
+  return r;
+}
+test('T14.14 every loaded character is on the wheel; only roles × players + 50% are spun', () => {
+  const chars = Array.from({ length: 200 }, (_, i) => `Char ${i}, ${TIERS[i % 4]}`);
+  const r = bigRoom(4, chars); // 4 × 5 = 20 + 50% = 30 spins
+  assert.equal(r.auction.lotTotal, 30);
+  assert.equal(r.auction.lot.spin.wheel.length, 200, 'the first spin shows all 200');
+  const v = r.viewFor(r.hostId);
+  assert.equal(v.auction.remaining.length, 199);
+  assert.equal(JSON.stringify(v).includes('sequence'), false, 'the order of spins is never sent');
+});
+test('T14.15 at least one Diamond per player is spun (all of them if there are fewer)', () => {
+  for (let k = 0; k < 20; k += 1) {
+    const chars = Array.from({ length: 200 }, (_, i) => `Char ${i}, ${i < 6 ? 'Diamond' : TIERS[1 + (i % 3)]}`);
+    const r = bigRoom(4, chars);
+    const diamondsSpun = [r.auction.lot.charId, ...r.auction.sequence].filter((id) => r.auction.tierOf(id) === 'Diamond').length;
+    assert.ok(diamondsSpun >= 4, `got ${diamondsSpun}`);
+  }
+  const few = Array.from({ length: 60 }, (_, i) => `Char ${i}, ${i < 2 ? 'Diamond' : 'Bronze'}`);
+  const r2 = bigRoom(4, few);
+  const spun = [r2.auction.lot.charId, ...r2.auction.sequence].filter((id) => r2.auction.tierOf(id) === 'Diamond').length;
+  assert.equal(spun, 2, 'only 2 Diamonds loaded: both are spun');
+});
+test('T16.17a placing in a filled spot moves that character to a free spot, not the market', () => {
+  const a = auction();
+  buyNow(a, 'A'); // A has one character in role 1
+  const first = a.players.get('A').roles[0];
+  a.bid('A', a.minBid(), open(a)); a.timeout(a.deadline);
+  const second = a.pending.charId;
+  a.place('A', 'roles', 0, T0);
+  assert.equal(a.players.get('A').roles[0], second);
+  assert.equal(a.players.get('A').roles[1], first, 'moved to the next empty role');
+  assert.ok(!a.market.includes(first));
+});
+test('T16.17b full squad: placing in a filled spot sends that character to the market', () => {
+  const a = auction({ lotSize: 12, roleCount: 5 });
+  for (let k = 0; k < 8; k += 1) buyNow(a, 'A');
+  assert.equal(a.owned('A').length, 8);
+  const out = a.players.get('A').roles[2];
+  a.bid('A', a.minBid(), open(a)); a.timeout(a.deadline);
+  a.place('A', 'roles', 2, T0);
+  assert.ok(a.market.includes(out));
 });

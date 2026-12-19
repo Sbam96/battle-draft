@@ -478,14 +478,21 @@ export class Room {
   }
 
   // ---------- the auction (iteration 2) ----------
-  // R14.7: a random lot of roles x players + 50% from the loaded list.
+  // R14.7 (changed 19 Dec 2026): every loaded character goes on the wheel; the number of spins is
+  // roles x players + 50%. The spins are decided here, in secret, with at least one Diamond per player
+  // (or every Diamond, if there are fewer).
   #startAuction(order, rng, now) {
-    const pool = [...this.characters];
-    for (let i = pool.length - 1; i > 0; i -= 1) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const lot = pool.slice(0, auctionLotSize(order.length, this.settings.roleCount));
+    const shuffle = (list) => { for (let i = list.length - 1; i > 0; i -= 1) { const j = Math.floor(rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+    const spins = auctionLotSize(order.length, this.settings.roleCount);
+    const isDiamond = (c) => tierOrDefault(c.tier) === 'Diamond';
+    const diamonds = shuffle(this.characters.filter(isDiamond)).slice(0, Math.min(order.length, spins));
+    const picked = new Set(diamonds.map((c) => c.id));
+    const rest = shuffle(this.characters.filter((c) => !picked.has(c.id))).slice(0, spins - diamonds.length);
+    const lot = shuffle([...diamonds, ...rest]);
     this.phase = 'auction';
     this.auction = new Auction({
       lot: lot.map((c) => c.id),
+      wheel: this.characters.map((c) => c.id),
       tiers: Object.fromEntries(this.characters.map((c) => [c.id, tierOrDefault(c.tier)])),
       order,
       roleCount: this.settings.roleCount,

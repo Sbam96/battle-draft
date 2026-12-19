@@ -60,6 +60,10 @@ CREATE TABLE IF NOT EXISTS messages (
   handled BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS data_fixes (
+  id TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS reports (
   id SERIAL PRIMARY KEY,
   room_name TEXT,
@@ -103,7 +107,29 @@ export async function openDb(url) {
   };
   await db.query(SCHEMA);
   await seed(db);
+  await applyFixes(db);
   return db;
+}
+
+// One-off changes to community data, each applied once and recorded, so a later change by the admin
+// is never overwritten on the next restart.
+export const DATA_FIXES = [
+  {
+    id: '2026-12-19-akainu-diamond', // Ste, 19 Dec 2026: Akainu should be a Diamond
+    sql: `UPDATE pool_characters SET tier = 'Diamond'
+          WHERE verse_id IN (SELECT id FROM verses WHERE lower(name) LIKE 'one piece%')
+            AND (name_key LIKE '%akainu%' OR name_key LIKE '%sakazuki%')`,
+  },
+];
+async function applyFixes(db) {
+  for (const fix of DATA_FIXES) {
+    await db.tx(async (c) => {
+      const { rowCount } = await c.query('INSERT INTO data_fixes (id) VALUES ($1) ON CONFLICT DO NOTHING', [fix.id]);
+      if (!rowCount) return; // already applied
+      const r = await c.query(fix.sql);
+      console.log(`[pool] data fix ${fix.id}: ${r.rowCount} row(s) changed`);
+    });
+  }
 }
 
 // Adds each starter verse once, the first time it's missing. After that the verse belongs to the
