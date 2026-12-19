@@ -120,6 +120,12 @@ export const DATA_FIXES = [
           WHERE verse_id IN (SELECT id FROM verses WHERE lower(name) LIKE 'one piece%')
             AND (name_key LIKE '%akainu%' OR name_key LIKE '%sakazuki%')`,
   },
+  {
+    id: '2026-12-19-one-piece-tiers', // Ste, 19 Dec 2026: Yasopp, Lucky Roux, Zephyr to Gold; Rebecca, Kyros to Bronze
+    sql: `UPDATE pool_characters SET tier = CASE WHEN name_key IN ('rebecca', 'kyros') THEN 'Bronze' ELSE 'Gold' END
+          WHERE verse_id IN (SELECT id FROM verses WHERE lower(name) LIKE 'one piece%')
+            AND name_key IN ('yasopp', 'lucky roux', 'zephyr', 'rebecca', 'kyros')`,
+  },
 ];
 async function applyFixes(db) {
   for (const fix of DATA_FIXES) {
